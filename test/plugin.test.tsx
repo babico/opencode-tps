@@ -91,3 +91,15 @@ test("unloading unsubscribes from session events", async () => {
   f.unload()
   expect(f.listeners.size).toBe(0)
 })
+
+test("execution end drops an interrupted step timing", async () => {
+  const f = await mount()
+  const now = Date.now()
+  f.emit("session.execution.started", now - 1500)
+  f.emit("session.step.started", now - 1500)
+  f.emit("session.text.delta", now - 1000, { delta: "x".repeat(50) })
+  f.emit("session.execution.succeeded", now)
+  f.emit("session.step.ended", now, { tokens: { output: 20, reasoning: 0 }, finish: "stop" })
+  await f.renderOnce()
+  expect(f.captureCharFrame()).toContain("AVG - | TTFT -")
+})

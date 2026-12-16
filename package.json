@@ -1,20 +1,46 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
-  "name": "oc-tps",
-  "version": "0.0.12",
+  "name": "@babico/opencode-tps",
+  "version": "1.0.0",
+  "description": "OpenCode TUI and Desktop GUI plugin: live TPS, session average TPS, and average TTFT.",
+  "license": "WTFPL",
+  "author": "Müslüm Barış Korkmazer (babico)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Tarquinen/oc-tps"
+    "url": "git+https://github.com/babico/opencode-tps.git"
   },
+  "homepage": "https://github.com/babico/opencode-tps#readme",
+  "bugs": {
+    "url": "https://github.com/babico/opencode-tps/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-desktop",
+    "opencode-cli",
+    "tps",
+    "tokens-per-second",
+    "ttft",
+    "performance"
+  ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
-    "./tui": "./dist/tui.js"
+    ".": "./index.ts",
+    "./tui": "./dist/tui.js",
+    "./gui-experimental": "./gui-experimental.cjs"
   },
   "scripts": {
-    "build": "bun scripts/build.ts",
+    "build": "bun scripts/build.ts && npm --prefix gui run build",
+    "build:tui": "bun scripts/build.ts",
+    "build:gui": "npm --prefix gui run build",
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit",
-    "test": "bun test --conditions=browser --preload @opentui/solid/preload"
+    "typecheck:gui": "npm --prefix gui run typecheck",
+    "test": "bun test --conditions=browser --preload @opentui/solid/preload",
+    "test:gui": "npm --prefix gui test"
   },
   "dependencies": {
     "@opencode/plugin": "2.0.10"
@@ -31,8 +57,19 @@
     "typescript": "^5.9.0"
   },
   "files": [
-    "assets/",
+    "index.ts",
+    "tui.tsx",
+    "scripts/",
+    "dist/tui.js",
+    "gui-experimental.cjs",
+    "gui/src/",
+    "gui/assets/",
+    "gui/package.json",
+    "gui/tsconfig.json",
+    "gui/vite.config.ts",
+    "assets/screenshot-overlay.png",
     "README.md",
-    "dist/"
+    "README.tr.md",
+    "LICENSE"
   ]
 }

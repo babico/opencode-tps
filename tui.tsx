@@ -105,7 +105,7 @@ function Status(props: {
 }
 
 export default Plugin.define({
-  id: "oc-tps",
+  id: "opencode-tps",
   setup(context) {
     const tracker: Tracker = {
       samples: {},
@@ -202,6 +202,9 @@ export default Plugin.define({
       subscriptions.push(
         context.data.on(type, (event) => {
           delete tracker.requestStarts[event.data.sessionID]
+          for (const [messageID, timing] of Object.entries(tracker.timings)) {
+            if (timing.sessionID === event.data.sessionID) delete tracker.timings[messageID]
+          }
           clearLive(event.data.sessionID)
         }),
       )

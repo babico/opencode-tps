@@ -1,0 +1,113 @@
+.oc-tps-overlay {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+  pointer-events: none;
+}
+
+.oc-tps-overlay[data-ready="true"] {
+  opacity: 1;
+}
+
+.oc-tps-overlay[data-layout="vertical"] {
+  transform: translateY(-100%);
+}
+
+.oc-tps-overlay[data-layout="horizontal"] {
+  flex-direction: row;
+  align-items: center;
+  transform: none;
+}
+
+.oc-tps-pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 32px;
+  padding-inline: 10px;
+  border: 0.5px solid transparent;
+  border-radius: 8px;
+  background: var(--v2-background-bg-base);
+  color: var(--v2-text-text-base);
+  box-shadow: var(--v2-elevation-raised);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 440;
+  line-height: var(--line-height-compact);
+  letter-spacing: -0.04px;
+  white-space: nowrap;
+  text-align: left;
+  outline: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.oc-tps-overlay[data-mode="dark"] .oc-tps-pill {
+  background: var(--v2-background-bg-layer-01);
+}
+
+.oc-tps-pill:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .oc-tps-pill:hover:not(:active) {
+    background-image: linear-gradient(var(--v2-overlay-simple-overlay-hover), var(--v2-overlay-simple-overlay-hover));
+  }
+}
+
+.oc-tps-pill:active {
+  background-image: linear-gradient(var(--v2-overlay-simple-overlay-pressed), var(--v2-overlay-simple-overlay-pressed));
+}
+
+.oc-tps-pill--vertical {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 4px;
+  width: 104px;
+  height: 88px;
+  padding: 8px 10px;
+}
+
+.oc-tps-overlay[data-collapsed="true"] .oc-tps-pill--vertical {
+  height: 32px;
+  padding-block: 6px;
+  justify-content: center;
+}
+
+.oc-tps-row {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.oc-tps-label {
+  text-align: left;
+}
+
+.oc-tps-value {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-tps-value--tps[data-live="true"] {
+  color: var(--color-v2-state-fg-success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-tps-overlay {
+    transition: none;
+  }
+}
