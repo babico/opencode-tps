@@ -31,13 +31,13 @@ The Desktop part renders a native OpenCode pill beside the composer: no custom c
 - **One native pill**: vertical mode stacks `TPS`, `AVG`, `TTFT` rows inside a single pill; labels are left-aligned and values right-aligned.
 - In the vertical pill, the **TPS value is colored green** while streaming; idle values stay in the normal text color.
 - **Vertical** mode sits to the **left or right of the composer**, bottom-anchored to the composer's bottom. Its height matches the composer's **88px default height** and never grows or moves up when the composer expands.
-- **Horizontal** mode is OpenCode's native **composer pill** in the row above the composer, next to the shell/subagent activity pills — the original plugin placement.
-- When there is not enough room beside the composer (for example, when the right side panel is open or the window is narrow), the overlay **automatically switches to the horizontal composer pill** above the input; it returns to vertical when there is room again.
+- **Horizontal** mode is a fixed-width native-style pill in the composer lane above the input, next to the shell/subagent activity pills — the original placement. Fixed metric cells with tabular numbers keep its width steady while live values update.
+- When there is not enough room beside the composer (for example, when the right side panel is open or the window is narrow), the overlay **automatically switches to the horizontal composer-lane pill** above the input; it returns to vertical when there is room again.
 - `Side` controls the vertical overlay's edge; the horizontal composer pill follows OpenCode's background-activity alignment.
 - **Click to collapse** to a compact TPS pill; click again to expand.
 - Native OpenCode pill styling: 32px height (auto for the vertical pill), 8px radius, raised elevation, 13px/440 type, `-0.04px` letter spacing, dark-mode layer background, hover and focus states.
 - Preferences persist in the Desktop plugin global store (`plugin.opencode-tps.prefs`).
-- Follows the composer when the side panel or window resizes; switches to the composer pill automatically when the vertical overlay has no room.
+- Follows the composer when the side panel or window resizes; switches to the composer-lane pill automatically when the vertical overlay has no room.
 
 #### TUI footer
 
