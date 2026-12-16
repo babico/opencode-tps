@@ -29,14 +29,15 @@ Desktop tarafı, composer'ın yanında OpenCode'un kendi native pill'ini çizer:
 #### Desktop GUI katmanı
 
 - **Tek native pill**: dikey modda `TPS`, `AVG`, `TTFT` satırları tek pill içinde alt alta; yazılar solda, veriler sağda.
-- **TPS değeri akış sırasında yeşil**; boştaki değerler normal metin renginde kalır.
+- Dikey pill'de **TPS değeri akış sırasında yeşil**; boştaki değerler normal metin renginde kalır.
 - **Dikey** mod: composer'ın **solunda veya sağında**, composer'ın alt kenarına anchor'lı. Yüksekliği composer'ın **88px default yüksekliğiyle aynı**; composer büyüdüğünde pill büyümez ve yukarı kaymaz.
-- Composer'ın yanında yeterince yer kalmadığında (örneğin sağ yan panel açıkken veya pencere darsa), katman **otomatik olarak yatay moda** geçer; yer geri geldiğinde dikey moda döner.
-- **Yatay** mod: composer'ın **altında**, sol veya sağ kenarına yaslı.
+- **Yatay** mod: composer'ın üstündeki satırda, shell/subagent aktivite pillerinin yanında OpenCode'un native **composer pill**'i — orijinal plugin yerleşimi.
+- Composer'ın yanında yeterince yer kalmadığında (örneğin sağ yan panel açıkken veya pencere darsa), katman **otomatik olarak yatay composer pill'ine** geçer; yer geri geldiğinde dikey moda döner.
+- `Taraf` (Side) dikey katmanın kenarını belirler; yatay composer pill'i OpenCode'un arka plan aktivite hizalamasını takip eder.
 - **Tıkla ve daralt**: kompakt TPS pill'ine küçülür; tekrar tıkla ve açılır.
 - Native OpenCode pill stili: 32px yükseklik (dikey pill için otomatik), 8px radius, raised elevation, 13px/440 yazı, `-0.04px` letter-spacing, dark-mode layer arka planı, hover ve focus durumları.
 - Tercihler Desktop plugin global store'unda saklanır (`plugin.opencode-tps.prefs`).
-- Yan panel veya pencere boyutu değişince composer'ı takip eder; yatay pill için de yer yoksa gizlenir.
+- Yan panel veya pencere boyutu değişince composer'ı takip eder; dikey katmana yer kalmadığında otomatik olarak composer pill'ine geçer.
 
 #### TUI footer
 

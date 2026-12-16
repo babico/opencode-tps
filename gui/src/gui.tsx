@@ -1,5 +1,6 @@
 import {
   Command,
+  ComposerPill,
   Plugin,
   SettingsPage,
   Slot,
@@ -24,9 +25,7 @@ type HeaderInput = {
 }
 
 type Position = {
-  layout: "vertical" | "horizontal"
-  left?: number
-  right?: number
+  left: number
   top: number
   ready: boolean
   fit: boolean
@@ -48,11 +47,11 @@ export default Plugin.define({
       enabled: "Show TPS overlay",
       "enabled.description": "Show live TPS, session AVG, and average TTFT over the chat.",
       layout: "Orientation",
-      "layout.description": "Vertical beside the input, horizontal above it.",
+      "layout.description": "Vertical beside the input; horizontal in the composer lane above it.",
       "layout.vertical": "Vertical",
       "layout.horizontal": "Horizontal",
       side: "Side",
-      "side.description": "Edge of the input the overlay sits on.",
+      "side.description": "Edge of the input the vertical overlay sits on.",
       "side.left": "Left",
       "side.right": "Right",
       collapse: "Collapse TPS",
@@ -67,11 +66,11 @@ export default Plugin.define({
       enabled: "TPS katmanını göster",
       "enabled.description": "Canlı TPS, oturum ortalaması ve ortalama TTFT'yi sohbetin üzerinde gösterir.",
       layout: "Yön",
-      "layout.description": "Dikey giriş alanının yanında, yatay üstünde.",
+      "layout.description": "Dikey giriş alanının yanında; yatay composer'ın üstündeki pill satırında.",
       "layout.vertical": "Dikey",
       "layout.horizontal": "Yatay",
       side: "Taraf",
-      "side.description": "Katmanın giriş alanının hangi tarafında duracağı.",
+      "side.description": "Dikey katmanın giriş alanının hangi tarafında duracağı.",
       "side.left": "Sol",
       "side.right": "Sağ",
       collapse: "TPS'yi daralt",
@@ -93,7 +92,17 @@ export default Plugin.define({
     const prefs = ctx.stores.prefs
     const tracker = createTracker()
     const [revision, setRevision] = createSignal(0)
+    const [fits, setFits] = createSignal<Record<string, boolean>>({})
     let scheduled: ReturnType<typeof setTimeout> | undefined
+
+    const setFit = (key: string, fit: boolean) => {
+      setFits((current) => (current[key] === fit ? current : { ...current, [key]: fit }))
+    }
+
+    const snapshotFor = (session: MountedSession) => {
+      const running = session.server.data.session.status(session.id) === "running"
+      return tracker.snapshot(session.key, Date.now(), running)
+    }
 
     const bump = () => {
       scheduled = undefined
@@ -191,9 +200,7 @@ export default Plugin.define({
     const TpsOverlay = (props: { input: HeaderInput }) => {
       const snapshot = createMemo(() => {
         revision()
-        const session = props.input.session
-        const running = session.server.data.session.status(session.id) === "running"
-        return tracker.snapshot(session.key, Date.now(), running)
+        return snapshotFor(props.input.session)
       })
       const visible = () => {
         const current = snapshot()
@@ -205,12 +212,7 @@ export default Plugin.define({
       const avgValue = () => formatRate(snapshot().avgTps) ?? "-"
       const ttftValue = () => formatTtft(snapshot().avgTtftMs) ?? "-"
 
-      const [position, setPosition] = createSignal<Position>({
-        layout: "vertical",
-        top: 0,
-        ready: false,
-        fit: false,
-      })
+      const [position, setPosition] = createSignal<Position>({ left: 0, top: 0, ready: false, fit: false })
 
       const composer = () => {
         const chat = document.querySelector<HTMLElement>('[data-slot="session-chat-panel"]')
@@ -242,29 +244,13 @@ export default Plugin.define({
         if (!anchor) return
         const rect = anchor.getBoundingClientRect()
         const chatRect = chat?.getBoundingClientRect()
-        const side = prefs.value.side
         const gap = 12
         const margin = 8
         const width = 104
-
-        if (prefs.value.layout === "vertical") {
-          const left = side === "right" ? rect.right + gap : rect.left - gap - width
-          const fits = !chatRect || (left >= chatRect.left + margin && left + width <= chatRect.right - margin)
-          if (fits) {
-            setPosition({ layout: "vertical", left, top: rect.bottom, ready: true, fit: true })
-            return
-          }
-        }
-
-        const fits = !chatRect || (rect.left >= chatRect.left - 1 && rect.right <= chatRect.right + 1)
-        setPosition({
-          layout: "horizontal",
-          left: side === "left" ? rect.left : undefined,
-          right: side === "right" ? window.innerWidth - rect.right : undefined,
-          top: rect.bottom + 8,
-          ready: true,
-          fit: fits,
-        })
+        const left = prefs.value.side === "right" ? rect.right + gap : rect.left - gap - width
+        const fits = !chatRect || (left >= chatRect.left + margin && left + width <= chatRect.right - margin)
+        setFit(props.input.session.key, fits)
+        setPosition({ left, top: rect.bottom, ready: true, fit: fits })
       }
 
       onMount(() => {
@@ -280,76 +266,62 @@ export default Plugin.define({
       })
 
       createEffect(() => {
+        props.input.session.key
         prefs.value.layout
         prefs.value.side
         update()
       })
 
       const toggle = () => prefs.update((draft) => { draft.collapsed = !draft.collapsed })
-      const actionLabel = () => (collapsed() ? ctx.t("expand") : ctx.t("collapse"))
-      const ariaLabel = () => `${ctx.t("aria")}: ${formatPill(snapshot())}. ${actionLabel()}`
+      const ariaLabel = () => `${ctx.t("aria")}: ${formatPill(snapshot())}. ${collapsed() ? ctx.t("expand") : ctx.t("collapse")}`
 
       return (
-        <Show when={prefs.value.enabled && props.input.active && !ctx.layout.narrow() && visible() && position().fit}>
+        <Show
+          when={
+            prefs.value.enabled &&
+            prefs.value.layout === "vertical" &&
+            props.input.active &&
+            !ctx.layout.narrow() &&
+            visible() &&
+            position().fit
+          }
+        >
           <Portal mount={document.body}>
             <aside
               class="oc-tps-overlay"
               data-ready={position().ready ? "true" : "false"}
-              data-layout={position().layout}
               data-collapsed={collapsed() ? "true" : "false"}
               data-mode={ctx.appearance.mode()}
               aria-label={`${ctx.t("aria")}: ${formatPill(snapshot())}`}
               style={{
-                left: position().left === undefined ? "auto" : `${position().left}px`,
-                right: position().right === undefined ? "auto" : `${position().right}px`,
+                left: `${position().left}px`,
                 top: `${position().top}px`,
               }}
             >
-              <Show
-                when={position().layout === "horizontal"}
-                fallback={
-                  <button
-                    type="button"
-                    class="oc-tps-pill oc-tps-pill--vertical"
-                    aria-label={ariaLabel()}
-                    aria-expanded={!collapsed()}
-                    onClick={toggle}
-                  >
-                    <span class="oc-tps-row">
-                      <span class="oc-tps-label">TPS</span>
-                      <span class="oc-tps-value oc-tps-value--tps" data-live={live() ? "true" : "false"}>
-                        {tpsValue()}
-                      </span>
-                    </span>
-                    <Show when={!collapsed()}>
-                      <span class="oc-tps-row">
-                        <span class="oc-tps-label">AVG</span>
-                        <span class="oc-tps-value">{avgValue()}</span>
-                      </span>
-                      <span class="oc-tps-row">
-                        <span class="oc-tps-label">TTFT</span>
-                        <span class="oc-tps-value">{ttftValue()}</span>
-                      </span>
-                    </Show>
-                  </button>
-                }
+              <button
+                type="button"
+                class="oc-tps-pill oc-tps-pill--vertical"
+                aria-label={ariaLabel()}
+                aria-expanded={!collapsed()}
+                onClick={toggle}
               >
-                <button
-                  type="button"
-                  class="oc-tps-pill"
-                  aria-label={ariaLabel()}
-                  aria-expanded={!collapsed()}
-                  onClick={toggle}
-                >
-                  <span>
-                    TPS{" "}
-                    <span class="oc-tps-value oc-tps-value--tps" data-live={live() ? "true" : "false"}>
-                      {tpsValue()}
-                    </span>
-                    <Show when={!collapsed()}> · AVG {avgValue()} · TTFT {ttftValue()}</Show>
+                <span class="oc-tps-row">
+                  <span class="oc-tps-label">TPS</span>
+                  <span class="oc-tps-value oc-tps-value--tps" data-live={live() ? "true" : "false"}>
+                    {tpsValue()}
                   </span>
-                </button>
-              </Show>
+                </span>
+                <Show when={!collapsed()}>
+                  <span class="oc-tps-row">
+                    <span class="oc-tps-label">AVG</span>
+                    <span class="oc-tps-value">{avgValue()}</span>
+                  </span>
+                  <span class="oc-tps-row">
+                    <span class="oc-tps-label">TTFT</span>
+                    <span class="oc-tps-value">{ttftValue()}</span>
+                  </span>
+                </Show>
+              </button>
             </aside>
           </Portal>
         </Show>
@@ -397,6 +369,23 @@ export default Plugin.define({
     ctx.add(Slot, {
       at: "session.header",
       render: (input) => <TpsOverlay input={input} />,
+    })
+    ctx.add(ComposerPill, {
+      id: "tps",
+      order: 10,
+      show(input) {
+        revision()
+        const fallback = prefs.value.layout === "horizontal" || fits()[input.session.key] === false
+        if (!prefs.value.enabled || !fallback) return undefined
+        const snapshot = snapshotFor(input.session)
+        if (snapshot.liveTps === undefined && snapshot.avgTps === undefined) return undefined
+        return {
+          label: prefs.value.collapsed
+            ? `TPS ${formatRate(snapshot.liveTps) ?? "-"}`
+            : formatPill(snapshot),
+          run: () => prefs.update((draft) => { draft.collapsed = !draft.collapsed }),
+        }
+      },
     })
     ctx.add(SettingsPage, {
       id: "opencode-tps",
