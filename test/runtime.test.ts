@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test"
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises"
+import { homedir } from "node:os"
 import path from "node:path"
 
 test.each(["source", "npm"])("%s plugin shares the host's runtime", async (kind) => {
   const root = path.resolve(import.meta.dir, "..")
-  await mkdir("/tmp/opencode", { recursive: true })
-  const directory = await mkdtemp("/tmp/opencode/tps-runtime-")
+  const tmpRoot = path.join(homedir(), ".cache/opencode/tmp")
+  await mkdir(tmpRoot, { recursive: true })
+  const directory = await mkdtemp(path.join(tmpRoot, "tps-runtime-"))
   try {
     let plugin = directory
     let entrypoint = path.join(plugin, "tui.tsx")
@@ -13,9 +15,10 @@ test.each(["source", "npm"])("%s plugin shares the host's runtime", async (kind)
       // Exercise prepack and the installed layout, not a workspace-linked copy.
       await run(["npm", "pack", "--pack-destination", directory], root)
       const { name, version } = await Bun.file(path.join(root, "package.json")).json()
+      const tarball = `${name.replace(/^@/, "").replace("/", "-")}-${version}.tgz`
       plugin = path.join(directory, "node_modules", name)
       await mkdir(plugin, { recursive: true })
-      await run(["tar", "-xzf", path.join(directory, `${name}-${version}.tgz`), "--strip-components=1", "-C", plugin], root)
+      await run(["tar", "-xzf", path.join(directory, tarball), "--strip-components=1", "-C", plugin], root)
       const manifest = await Bun.file(path.join(plugin, "package.json")).json()
       entrypoint = path.resolve(plugin, manifest.exports["./tui"])
     } else {

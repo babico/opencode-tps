@@ -1,0 +1,19 @@
+{
+  "title": "TPS",
+  "description": "Canlı saniyedeki token, oturum ortalaması ve ortalama ilk token süresini yüzen bir katmanda gösterir.",
+  "section": "Katman",
+  "enabled": "TPS katmanını göster",
+  "enabled.description": "Canlı TPS, oturum ortalaması ve ortalama TTFT'yi sohbetin üzerinde gösterir.",
+  "layout": "Yön",
+  "layout.description": "Dikey giriş alanının yanında; yatay composer'ın üstündeki pill satırında.",
+  "layout.vertical": "Dikey",
+  "layout.horizontal": "Yatay",
+  "side": "Taraf",
+  "side.description": "Dikey katmanın giriş alanının hangi tarafında duracağı.",
+  "side.left": "Sol",
+  "side.right": "Sağ",
+  "collapse": "TPS'yi daralt",
+  "expand": "TPS'yi genişlet",
+  "aria": "TPS metrikleri",
+  "command.toggle": "TPS katmanını aç/kapat"
+}

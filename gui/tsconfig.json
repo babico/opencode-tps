@@ -1,14 +1,11 @@
 {
+  "extends": "@opencode/plugin/gui-experimental/tsconfig.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "strict": true,
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
-    "types": ["bun", "node", "vite/client"],
-    "skipLibCheck": true,
-    "noEmit": true
+    "checkJs": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "vite.config.ts"]
+  "files": [
+    "../node_modules/@opencode/plugin/gui-experimental/opencode.d.ts",
+    "globals.d.ts"
+  ],
+  "exclude": ["test"]
 }

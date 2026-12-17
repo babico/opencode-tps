@@ -26,18 +26,15 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Install GUI build dependencies
-        run: npm --prefix gui ci
-
       - name: Typecheck
         run: |
           npm run typecheck
-          npm --prefix gui run typecheck
+          npm run typecheck:gui
 
       - name: Test
         run: |
-          bun test gui/test/tracker.test.ts gui/test/format.test.ts
-          bun test --conditions=browser --preload @opentui/solid/preload test/plugin.test.tsx
+          npm run test:gui
+          npm test
 
       - name: Build
         run: npm run build

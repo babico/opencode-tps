@@ -3,14 +3,14 @@
 [![License: WTFPL](https://img.shields.io/badge/license-WTFPL-brightgreen.svg)](LICENSE)
 [![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-plugin-8b7cf6.svg)](https://opencode.ai/docs/)
 [![OpenCode CLI](https://img.shields.io/badge/OpenCode%20CLI-plugin-8b7cf6.svg)](https://opencode.ai/docs/cli/)
-[![Tests](https://img.shields.io/badge/tests-22%20passed-success.svg)](#development)
+[![Tests](https://img.shields.io/badge/tests-32%20passed-success.svg)](#development)
 [![CI](https://github.com/babico/opencode-tps/actions/workflows/ci.yml/badge.svg)](https://github.com/babico/opencode-tps/actions/workflows/ci.yml)
 
 **English** · [Türkçe](README.tr.md)
 
 OpenCode plugin for the **terminal UI** and **OpenCode Desktop** that shows **live TPS** (tokens per second), **session AVG**, and **average TTFT** (time to first token).
 
-The Desktop part renders a native OpenCode pill beside the composer: no custom card, no icon — just OpenCode's own pill styling (background, elevation, 8px radius, 13px/440 type).
+The Desktop part renders beside the composer: a custom Rune surface with the prompt's height and 10px radius in vertical mode, and OpenCode's native composer pill in horizontal mode.
 
 ![TPS overlay beside the composer](assets/screenshot-overlay.png)
 
@@ -28,22 +28,23 @@ The Desktop part renders a native OpenCode pill beside the composer: no custom c
 
 #### Desktop GUI overlay
 
-- **One native pill**: vertical mode stacks `TPS`, `AVG`, `TTFT` rows inside a single pill; labels are left-aligned and values right-aligned.
+- **One compact pill**: vertical mode stacks `TPS`, `AVG`, `TTFT` rows inside a single surface; labels are left-aligned and values right-aligned.
 - In the vertical pill, the **TPS value is colored green** while streaming; idle values stay in the normal text color.
-- **Vertical** mode sits to the **left or right of the composer**, bottom-anchored to the composer's bottom. Its height matches the composer's **88px default height** and never grows or moves up when the composer expands.
-- **Horizontal** mode is a fixed-width native-style pill in the composer lane above the input, next to the shell/subagent activity pills — the original placement. Fixed metric cells with tabular numbers keep its width steady while live values update.
-- When there is not enough room beside the composer (for example, when the right side panel is open or the window is narrow), the overlay **automatically switches to the horizontal composer-lane pill** above the input; it returns to vertical when there is room again.
+- **Vertical** mode sits **8px outside the centered composer column** (left or right by setting), aligned with the composer's top and bottom edges. Its height matches the Rune 2.6.1 prompt height (**89px**), with a matching **10px** radius; it never grows or moves up when the composer expands.
+- **Horizontal** mode is OpenCode's native composer pill in the lane above the input, next to the shell/subagent activity pills — the original placement. Its label uses fixed one-decimal values to keep width changes minimal while live values update.
+- When there is not enough room beside the composer (narrow window, side panel open, or a window narrower than **976px**), the overlay **automatically switches to the horizontal composer-lane pill** above the input; it returns to vertical when there is room again.
 - `Side` controls the vertical overlay's edge; the horizontal composer pill follows OpenCode's background-activity alignment.
 - **Click to collapse** to a compact TPS pill; click again to expand.
-- Native OpenCode pill styling: 32px height (auto for the vertical pill), 8px radius, raised elevation, 13px/440 type, `-0.04px` letter spacing, dark-mode layer background, hover and focus states.
+- Vertical styling: Rune `ui.box` with the prompt's surface fill, border, raised elevation, 10px radius, 13px tabular values, hover/press states and keyboard focusability; collapsed height is 32px. Horizontal uses the host's native 32px composer pill.
 - Preferences persist in the Desktop plugin global store (`plugin.opencode-tps.prefs`).
-- Follows the composer when the side panel or window resizes; switches to the composer-lane pill automatically when the vertical overlay has no room.
+- Visible only while a chat screen is open (hidden in Settings and other screens); stays visible with `-` placeholders when no metrics are available yet.
+- Aligns to Rune 2.6.1's centered 720pt composer column and reacts to window resizes; switches to the composer-lane pill when the vertical overlay has no room.
 
 #### TUI footer
 
 - The terminal UI shows `TPS … | AVG … | TTFT …` at the prompt footer while streaming.
 
-![TUI demo](assets/demo.gif)
+![TUI demo](https://raw.githubusercontent.com/babico/opencode-tps/main/assets/demo.gif)
 
 #### Settings and commands
 
@@ -60,7 +61,7 @@ The Desktop part renders a native OpenCode pill beside the composer: no custom c
 
 ### Installation
 
-The package ships prebuilt `gui-experimental.cjs` and `dist/tui.js`; no build step is needed to use it.
+The package ships `dist/tui.js` and the `gui/` plugin folder (`plugin.toml` + CommonJS source, loaded directly by Desktop); no build step is needed to use it.
 
 #### 1. npm (recommended)
 
@@ -127,7 +128,7 @@ Config changes are watched live by OpenCode; a restart is usually not required.
 
 #### Requirements
 
-- OpenCode Desktop 2.4.4+ (tested with 2.4.4)
+- OpenCode Desktop 2.6.1+ (GUI contract 1.21; tested with Rune 2.6.1)
 - OpenCode CLI 2.4.6+ for the TUI part
 - Bun 1.3+ and Node 20.19+ for development
 
@@ -140,27 +141,27 @@ Config changes are watched live by OpenCode; a restart is usually not required.
 
 ### How it works
 
-- The GUI plugin subscribes to OpenCode V2 server events: `session.execution.started`, `session.step.started`, `session.text.delta`, `session.reasoning.delta`, `session.tool.input.started`, `session.tool.called`, `session.step.ended`, `session.step.failed`, `session.execution.succeeded|failed|interrupted`, and `session.deleted`.
-- Completed steps use the reported `output + reasoning` tokens; live TPS uses streamed text/reasoning deltas with UTF-8 byte estimation.
+- The GUI plugin subscribes to OpenCode V2 server events: `session.execution.started`, `session.step.started`, `session.text.delta`, `session.reasoning.delta`, `session.tool.input.started`, `session.tool.input.delta`, `session.tool.called`, `session.step.ended`, `session.step.failed`, `session.execution.succeeded|failed|interrupted`, and `session.deleted`.
+- Completed steps use the reported `output + reasoning` tokens; if usage is missing, the tracker falls back to byte-estimated text/reasoning/tool-input tokens. TTFT is recorded even for tool-only steps without reported tokens. Live TPS uses streamed text/reasoning deltas with UTF-8 byte estimation.
 - The tracker is keyed by `${serverID}\n${sessionID}` and stores samples, request starts, per-message timings, session averages, and the last completed step.
 - Render updates are throttled to 200 ms; a 500 ms tick prunes the 5-second window only while samples exist.
-- The overlay is anchored to the composer element (`[data-component="composer"]`) and follows it with `ResizeObserver`.
-- The GUI bundle is one CommonJS file built with `@opencode/plugin/gui/vite`; the app provides `@opencode/plugin/gui`, `solid-js`, `solid-js/web`, and `effect`.
+- The vertical overlay sits 8px beside the centered 720pt composer column (left or right by setting), aligned with the composer's 89px height and 10px radius, stays visible while a chat screen is open, and hides on Settings and other non-chat screens. It falls back to the native composer pill when the window is narrow, the side region is open, or the window is narrower than 976px. Geometry is based on Rune 2.6.1's composer layout.
+- The GUI part is a `plugin.toml` folder (`gui/init.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`, `gui/locales/`, `gui/icons/`) loaded directly by Desktop; the app provides `@opencode/plugin` and `@opencode/ui` at runtime.
 
 ### Development
 
 ```sh
 npm install
-npm --prefix gui install
-npm run build          # TUI (dist/tui.js) + GUI (gui-experimental.cjs)
+npm run build          # TUI (dist/tui.js) + GUI syntax check
 npm run typecheck
-npm --prefix gui run typecheck
-bun test gui/test/tracker.test.ts gui/test/format.test.ts
-bun test --conditions=browser --preload @opentui/solid/preload test/plugin.test.tsx
+npm run typecheck:gui  # checkJs against @opencode/plugin/gui-experimental
+npm run test:gui       # tracker, format and layout unit tests
+npm test               # all 32 tests (GUI, TUI and runtime packaging)
 ```
 
 - `bun scripts/build.ts` builds `dist/tui.js`.
-- `npm --prefix gui run build` builds `gui-experimental.cjs`.
+- `npm run build:gui` syntax-checks the GUI folder (`gui/init.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`); Desktop loads the source directly, nothing to compile.
+- `npm run typecheck:gui` type-checks the GUI JavaScript sources (`checkJs: true`) against `@opencode/plugin/gui-experimental`.
 - `npm pack --dry-run` verifies the published tarball.
 
 #### Project structure
@@ -169,15 +170,16 @@ bun test --conditions=browser --preload @opentui/solid/preload test/plugin.test.
 index.ts              server plugin entry (id: opencode-tps)
 tui.tsx               TUI part (terminal prompt footer)
 dist/tui.js           prebuilt TUI bundle
-gui-experimental.cjs  prebuilt Desktop GUI bundle
-gui/                  GUI build workspace (@opencode/plugin 2.4.4, Vite, Solid, Effect)
-gui/src/gui.tsx       GUI plugin: event tracker, overlay, settings, command
-gui/src/tracker.ts    pure TPS/AVG/TTFT tracker
-gui/src/format.ts     formatting helpers
-gui/src/rail.css      native OpenCode pill styles
-gui/assets/           gauge icons
-test/                 TUI tests
-gui/test/             tracker and formatter tests
+gui/plugin.toml       Desktop GUI manifest (contract 1.21)
+gui/init.js           GUI window half: events, overlay, composer pill, settings, command
+gui/layout.js         pure vertical/pill placement helpers and geometry constants
+gui/tracker.js        pure TPS/AVG/TTFT tracker
+gui/format.js         formatting helpers
+gui/globals.d.ts      TextEncoder declaration for checkJs
+gui/locales/          GUI translations (en, tr)
+gui/icons/            GUI icons
+test/                 TUI and runtime packaging tests
+gui/test/             tracker, formatter and layout tests
 assets/               README screenshots and demo
 ```
 

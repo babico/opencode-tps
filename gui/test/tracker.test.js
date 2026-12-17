@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createTracker, estimateTokens, LIVE_STALE_MS, STREAM_WINDOW_MS } from "../src/tracker"
+import { createTracker, estimateTokens, LIVE_STALE_MS, STREAM_WINDOW_MS } from "../tracker.js"
 
 const key = "sidecar\nsession-1"
 const message = "message-1"
@@ -33,6 +33,37 @@ test("step end accumulates session AVG and average TTFT", () => {
   expect(snapshot.avgTps).toBe(10)
   expect(snapshot.avgTtftMs).toBe(500)
   expect(snapshot.lastStep).toEqual({ tokens: 20, durationMs: 2_000, ttftMs: 500 })
+})
+
+test("step end falls back to estimated tokens when usage is missing", () => {
+  const tracker = started()
+  tracker.delta(key, message, "x".repeat(50), 1_500)
+  tracker.stepEnded(key, message, 3_500, { output: 0, reasoning: 0 }, "stop")
+  const snapshot = tracker.snapshot(key, 4_000, false)
+  expect(snapshot.avgTps).toBe(5)
+  expect(snapshot.avgTtftMs).toBe(500)
+  expect(snapshot.lastStep).toEqual({ tokens: 10, durationMs: 2_000, ttftMs: 500 })
+})
+
+test("tool-only steps without token usage still contribute TTFT", () => {
+  const tracker = started()
+  tracker.toolInputStarted(key, message, 1_500)
+  tracker.stepEnded(key, message, 2_000, { output: 0, reasoning: 0 }, "stop")
+  const snapshot = tracker.snapshot(key, 2_100, false)
+  expect(snapshot.avgTps).toBeUndefined()
+  expect(snapshot.avgTtftMs).toBe(500)
+  expect(snapshot.lastStep).toBeUndefined()
+})
+
+test("tool input deltas feed average token fallback without live samples", () => {
+  const tracker = started()
+  tracker.toolInputStarted(key, message, 1_500)
+  tracker.toolInputDelta(key, message, "x".repeat(50), 1_600)
+  tracker.stepEnded(key, message, 2_500, { output: 0, reasoning: 0 }, "stop")
+  const snapshot = tracker.snapshot(key, 2_600, false)
+  expect(snapshot.liveTps).toBeUndefined()
+  expect(snapshot.avgTps).toBe(10)
+  expect(snapshot.avgTtftMs).toBe(500)
 })
 
 test("tool-call steps end at the last tool call", () => {

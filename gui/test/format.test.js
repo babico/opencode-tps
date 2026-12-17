@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { formatPill, formatRate, formatTokens, formatTtft } from "../src/format"
+import { formatPill, formatPillFixed, formatRate, formatTokens, formatTtft } from "../format.js"
 
 test("formatRate uses the TUI thresholds", () => {
   expect(formatRate(123.4)).toBe("123")
@@ -25,4 +25,11 @@ test("formatPill shows dashes for missing values", () => {
     "TPS 42.3 · AVG 38.1 · TTFT 1.2s",
   )
   expect(formatPill({})).toBe("TPS - · AVG - · TTFT -")
+})
+
+test("formatPillFixed always uses one decimal", () => {
+  expect(formatPillFixed({ liveTps: 9.876, avgTps: 123.4, avgTtftMs: 1_234 })).toBe(
+    "TPS 9.9 · AVG 123.4 · TTFT 1.2s",
+  )
+  expect(formatPillFixed({})).toBe("TPS - · AVG - · TTFT -")
 })

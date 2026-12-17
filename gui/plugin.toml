@@ -1,0 +1,27 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "opencode-tps"
+name = "opencode-tps"
+version = "1.1.0"
+contract = "1.21"
+description = "Live TPS, session average and average TTFT for OpenCode sessions"
+homepage = "https://github.com/babico/opencode-tps#readme"
+license = "WTFPL"
+authors = ["babico"]
+
+[[stores]]
+name = "prefs"
+
+[[settings_search]]
+id = "enabled"
+page = "opencode-tps"
+title = "Show TPS overlay"
+
+[[settings_search]]
+id = "layout"
+page = "opencode-tps"
+title = "Orientation"
+
+[[settings_search]]
+id = "side"
+page = "opencode-tps"
+title = "Side"

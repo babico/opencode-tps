@@ -1,0 +1,19 @@
+{
+  "title": "TPS",
+  "description": "Live tokens per second, session average, and average time to first token in a floating overlay.",
+  "section": "Overlay",
+  "enabled": "Show TPS overlay",
+  "enabled.description": "Show live TPS, session AVG, and average TTFT over the chat.",
+  "layout": "Orientation",
+  "layout.description": "Vertical beside the input; horizontal in the composer lane above it.",
+  "layout.vertical": "Vertical",
+  "layout.horizontal": "Horizontal",
+  "side": "Side",
+  "side.description": "Edge of the input the vertical overlay sits on.",
+  "side.left": "Left",
+  "side.right": "Right",
+  "collapse": "Collapse TPS",
+  "expand": "Expand TPS",
+  "aria": "TPS metrics",
+  "command.toggle": "Toggle TPS overlay"
+}

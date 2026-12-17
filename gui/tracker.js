@@ -1,44 +1,12 @@
-type StreamSample = {
-  at: number
-  tokens: number
-}
+const STREAM_WINDOW_MS = 5_000
+const LIVE_STALE_MS = 1_500
+const SINGLE_SAMPLE_MS = 1_000
 
-type StepTiming = {
-  sessionKey: string
-  requestStartAt: number
-  firstResponseAt?: number
-  lastToolCallAt?: number
-}
-
-type SessionAverage = {
-  totalTokens: number
-  totalDurationMs: number
-  totalTtftMs: number
-  stepCount: number
-}
-
-export type LastStep = {
-  tokens: number
-  durationMs: number
-  ttftMs: number
-}
-
-export type Snapshot = {
-  liveTps?: number
-  avgTps?: number
-  avgTtftMs?: number
-  lastStep?: LastStep
-}
-
-export const STREAM_WINDOW_MS = 5_000
-export const LIVE_STALE_MS = 1_500
-export const SINGLE_SAMPLE_MS = 1_000
-
-export function estimateTokens(delta: string) {
+function estimateTokens(delta) {
   return Math.max(1, Math.ceil(new TextEncoder().encode(delta).byteLength / 5))
 }
 
-function activeDuration(samples: StreamSample[], tailAt?: number) {
+function activeDuration(samples, tailAt) {
   if (samples.length === 0) return 0
   if (samples.length === 1) {
     const tailDuration = tailAt ? Math.max(0, tailAt - samples[0].at) : SINGLE_SAMPLE_MS
@@ -53,31 +21,35 @@ function activeDuration(samples: StreamSample[], tailAt?: number) {
   return Math.max(duration, SINGLE_SAMPLE_MS)
 }
 
-export function createTracker() {
-  const samples = new Map<string, StreamSample[]>()
-  const requestStarts = new Map<string, number>()
-  const timings = new Map<string, StepTiming>()
-  const averages = new Map<string, SessionAverage>()
-  const lastSteps = new Map<string, LastStep>()
+function createTracker() {
+  const samples = new Map()
+  const requestStarts = new Map()
+  const timings = new Map()
+  const averages = new Map()
+  const lastSteps = new Map()
 
-  const clearLive = (sessionKey: string) => {
+  function clearLive(sessionKey) {
     samples.delete(sessionKey)
   }
 
-  const appendSample = (sessionKey: string, messageID: string, text: string, at: number) => {
+  function appendSample(sessionKey, messageID, text, at) {
     const list = samples.get(sessionKey) ?? []
     while (list.length > 0 && at - list[0].at > STREAM_WINDOW_MS) list.shift()
-    list.push({ at, tokens: estimateTokens(text) })
+    const tokens = estimateTokens(text)
+    list.push({ at, tokens })
     samples.set(sessionKey, list)
     const timing = timings.get(messageID)
-    if (timing && timing.firstResponseAt === undefined) timing.firstResponseAt = at
+    if (timing) {
+      timing.estimatedTokens = (timing.estimatedTokens ?? 0) + tokens
+      if (timing.firstResponseAt === undefined) timing.firstResponseAt = at
+    }
   }
 
-  const executionStarted = (sessionKey: string, at: number) => {
+  function executionStarted(sessionKey, at) {
     requestStarts.set(sessionKey, at)
   }
 
-  const stepStarted = (sessionKey: string, messageID: string, at: number) => {
+  function stepStarted(sessionKey, messageID, at) {
     timings.set(messageID, {
       sessionKey,
       requestStartAt: requestStarts.get(sessionKey) ?? at,
@@ -85,73 +57,73 @@ export function createTracker() {
     requestStarts.delete(sessionKey)
   }
 
-  const delta = (sessionKey: string, messageID: string, text: string, at: number) => {
+  function delta(sessionKey, messageID, text, at) {
     appendSample(sessionKey, messageID, text, at)
   }
 
-  const toolInputStarted = (sessionKey: string, messageID: string, at: number) => {
+  function toolInputStarted(sessionKey, messageID, at) {
     clearLive(sessionKey)
     const timing = timings.get(messageID)
     if (!timing) return
     if (timing.firstResponseAt === undefined) timing.firstResponseAt = at
   }
 
-  const toolCalled = (_sessionKey: string, messageID: string, at: number) => {
+  function toolInputDelta(_sessionKey, messageID, text, at) {
+    const timing = timings.get(messageID)
+    if (!timing) return
+    timing.estimatedTokens = (timing.estimatedTokens ?? 0) + estimateTokens(text)
+    if (timing.firstResponseAt === undefined) timing.firstResponseAt = at
+  }
+
+  function toolCalled(_sessionKey, messageID, at) {
     const timing = timings.get(messageID)
     if (!timing) return
     timing.lastToolCallAt = at
   }
 
-  const stepEnded = (
-    sessionKey: string,
-    messageID: string,
-    at: number,
-    tokens: { output: number; reasoning: number },
-    finish: string,
-  ) => {
+  function stepEnded(sessionKey, messageID, at, tokens, finish) {
     const timing = timings.get(messageID)
     if (timing?.firstResponseAt !== undefined) {
-      const totalTokens = tokens.output + tokens.reasoning
-      const endAt = finish === "tool-calls" ? timing.lastToolCallAt ?? at : at
+      const reportedTokens = (tokens?.output ?? 0) + (tokens?.reasoning ?? 0)
+      const totalTokens = reportedTokens > 0 ? reportedTokens : (timing.estimatedTokens ?? 0)
+      const endAt = finish === "tool-calls" ? (timing.lastToolCallAt ?? at) : at
       const durationMs = Math.max(endAt - timing.firstResponseAt, 1)
       const ttftMs = Math.max(timing.firstResponseAt - timing.requestStartAt, 0)
-      if (totalTokens > 0) {
-        const totals = averages.get(sessionKey) ?? {
-          totalTokens: 0,
-          totalDurationMs: 0,
-          totalTtftMs: 0,
-          stepCount: 0,
-        }
-        averages.set(sessionKey, {
-          totalTokens: totals.totalTokens + totalTokens,
-          totalDurationMs: totals.totalDurationMs + durationMs,
-          totalTtftMs: totals.totalTtftMs + ttftMs,
-          stepCount: totals.stepCount + 1,
-        })
-        lastSteps.set(sessionKey, { tokens: totalTokens, durationMs, ttftMs })
+      const totals = averages.get(sessionKey) ?? {
+        totalTokens: 0,
+        totalDurationMs: 0,
+        totalTtftMs: 0,
+        stepCount: 0,
       }
+      averages.set(sessionKey, {
+        totalTokens: totals.totalTokens + totalTokens,
+        totalDurationMs: totals.totalDurationMs + (totalTokens > 0 ? durationMs : 0),
+        totalTtftMs: totals.totalTtftMs + ttftMs,
+        stepCount: totals.stepCount + 1,
+      })
+      if (totalTokens > 0) lastSteps.set(sessionKey, { tokens: totalTokens, durationMs, ttftMs })
     }
     timings.delete(messageID)
   }
 
-  const stepFailed = (sessionKey: string, messageID: string) => {
+  function stepFailed(sessionKey, messageID) {
     timings.delete(messageID)
     clearLive(sessionKey)
   }
 
-  const dropTimings = (sessionKey: string) => {
+  function dropTimings(sessionKey) {
     for (const [messageID, timing] of timings) {
       if (timing.sessionKey === sessionKey) timings.delete(messageID)
     }
   }
 
-  const executionEnded = (sessionKey: string) => {
+  function executionEnded(sessionKey) {
     requestStarts.delete(sessionKey)
     dropTimings(sessionKey)
     clearLive(sessionKey)
   }
 
-  const forget = (sessionKey: string) => {
+  function forget(sessionKey) {
     samples.delete(sessionKey)
     requestStarts.delete(sessionKey)
     averages.delete(sessionKey)
@@ -159,7 +131,7 @@ export function createTracker() {
     dropTimings(sessionKey)
   }
 
-  const prune = (now: number) => {
+  function prune(now) {
     let changed = false
     for (const [sessionKey, list] of samples) {
       const current = list.filter((sample) => now - sample.at <= STREAM_WINDOW_MS)
@@ -171,8 +143,8 @@ export function createTracker() {
     return changed || samples.size > 0
   }
 
-  const snapshot = (sessionKey: string, now: number, running: boolean): Snapshot => {
-    const result: Snapshot = {}
+  function snapshot(sessionKey, now, running) {
+    const result = {}
 
     if (running) {
       const current = (samples.get(sessionKey) ?? []).filter((sample) => now - sample.at <= STREAM_WINDOW_MS)
@@ -203,6 +175,7 @@ export function createTracker() {
     stepStarted,
     delta,
     toolInputStarted,
+    toolInputDelta,
     toolCalled,
     stepEnded,
     stepFailed,
@@ -211,4 +184,12 @@ export function createTracker() {
     prune,
     snapshot,
   }
+}
+
+module.exports = {
+  createTracker,
+  estimateTokens,
+  STREAM_WINDOW_MS,
+  LIVE_STALE_MS,
+  SINGLE_SAMPLE_MS,
 }
