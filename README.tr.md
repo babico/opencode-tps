@@ -3,7 +3,7 @@
 [![License: WTFPL](https://img.shields.io/badge/license-WTFPL-brightgreen.svg)](LICENSE)
 [![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-plugin-8b7cf6.svg)](https://opencode.ai/docs/)
 [![OpenCode CLI](https://img.shields.io/badge/OpenCode%20CLI-plugin-8b7cf6.svg)](https://opencode.ai/docs/cli/)
-[![Tests](https://img.shields.io/badge/tests-32%20passed-success.svg)](#geliştirme)
+[![Tests](https://img.shields.io/badge/tests-33%20passed-success.svg)](#geliştirme)
 [![CI](https://github.com/babico/opencode-tps/actions/workflows/ci.yml/badge.svg)](https://github.com/babico/opencode-tps/actions/workflows/ci.yml)
 
 [English](README.md) · **Türkçe**
@@ -30,15 +30,15 @@ Desktop tarafı composer'ın yanında çizer: dikey modda prompt ile aynı yüks
 
 - **Tek kompakt pill**: dikey modda `TPS`, `AVG`, `TTFT` satırları tek yüzey içinde alt alta; yazılar solda, veriler sağda.
 - Dikey pill'de **TPS değeri akış sırasında yeşil**; boştaki değerler normal metin renginde kalır.
-- **Dikey** mod: ortalanmış composer kolonunun **8px dışında** durur (ayara göre sol veya sağ), composer'ın üst ve alt kenarlarıyla hizalanır. Yüksekliği Rune 2.6.1 prompt yüksekliğiyle (**89px**) ve radius'u prompt ile (**10px**) aynıdır; composer büyüdüğünde pill büyümez ve yukarı kaymaz.
+- **Dikey** mod: ortalanmış composer kolonunun **8px dışında** durur (ayara göre sol veya sağ), composer'ın üst ve alt kenarlarıyla hizalanır. Yüksekliği Rune 2.6.4 prompt yüksekliğiyle (**89px**) ve radius'u prompt ile (**10px**) aynıdır; composer büyüdüğünde pill yüksekliği sabit kalır.
 - **Yatay** mod: composer'ın üstündeki pill satırında, shell/subagent aktivite pillerinin yanında OpenCode'un native composer pill'i — orijinal yerleşim. Etiketi sabit bir ondalıklı değerler kullanır; böylece canlı değerler güncellenirken genişlik değişimi en aza iner.
 - Composer'ın yanında yeterince yer kalmadığında (dar pencere, yan panel açıkken veya pencere **976px**'ten darsa), katman **otomatik olarak yatay composer-lane pill'ine** geçer; yer geri geldiğinde dikey moda döner.
 - `Taraf` (Side) dikey katmanın kenarını belirler; yatay composer pill'i OpenCode'un arka plan aktivite hizalamasını takip eder.
 - **Tıkla ve daralt**: kompakt TPS pill'ine küçülür; tekrar tıkla ve açılır.
-- Dikey stil: prompt ile aynı surface dolgusu, border, raised elevation, 10px radius, 13px tabular değerler, hover/press durumları ve klavye focus'u; daraltılmış yükseklik 32px. Yatay mod host'un native 32px composer pill'ini kullanır.
+- Dikey stil: prompt ile aynı surface dolgusu, ince koyu `bg-base` hairline border, raised elevation, 10px radius, 13px tabular değerler, hover/press durumları ve klavye focus'u; daraltılmış yükseklik 32px. Yatay mod host'un native 32px composer pill'ini kullanır.
 - Tercihler Desktop plugin global store'unda saklanır (`plugin.opencode-tps.prefs`).
 - Yalnızca chat ekranı açıkken görünür (Ayarlar ve diğer ekranlarda gizlenir); henüz metrik yokken `-` yer tutucularıyla görünür kalır.
-- Rune 2.6.1'in ortalanmış 720pt composer kolonuna hizalanır ve pencere boyut değişimlerine tepki verir; dikey katmana yer kalmadığında composer-lane pill'ine geçer.
+- Rune 2.6.4'ün ortalanmış 720pt composer kolonuna `composer.before` slotu ile hizalanır ve pencere boyut değişimlerine tepki verir; dikey katmana yer kalmadığında composer-lane pill'ine geçer.
 
 #### TUI footer
 
@@ -128,7 +128,7 @@ Config değişiklikleri OpenCode tarafından canlı izlenir; genelde restart ger
 
 #### Gereksinimler
 
-- OpenCode Desktop 2.6.1+ (GUI contract 1.21; Rune 2.6.1 ile test edildi)
+- OpenCode Desktop 2.6.4+ (GUI contract 1.22; Rune 2.6.4 ile test edildi)
 - TUI part için OpenCode CLI 2.4.6+
 - Geliştirme için Bun 1.3+ ve Node 20.19+
 
@@ -145,7 +145,7 @@ Config değişiklikleri OpenCode tarafından canlı izlenir; genelde restart ger
 - Tamamlanan adımlar server'ın bildirdiği `output + reasoning` token'larını kullanır; kullanım bilgisi yoksa tracker text/reasoning/tool-input delta'larından byte tahminine düşer. Token bildirilmeyen tool-only adımlarda da TTFT kaydedilir. Canlı TPS, UTF-8 byte tahminiyle akış delta'larını kullanır.
 - Tracker `${serverID}\n${sessionID}` ile anahtarlanır; örnekler, istek başlangıçları, mesaj bazlı zamanlamalar, oturum ortalamaları ve son tamamlanan adım saklanır.
 - Render güncellemeleri 200 ms throttle edilir; 500 ms'lik tick 5 saniyelik pencereyi yalnızca örnek varken temizler.
-- Dikey katman ortalanmış 720pt composer kolonunun 8px dışında (ayara göre sol veya sağ) durur, composer'ın 89px yüksekliği ve 10px radius'u ile hizalanır, chat ekranı açıkken hep görünür kalır ve Ayarlar ile diğer chat dışı ekranlarda gizlenir. Pencere daraldığında, yan bölge açıkken ya da pencere 976px'ten darsa native composer pill'ine geri düşer. Geometri Rune 2.6.1 composer yerleşimine dayanır.
+- Dikey katman Rune 2.6.4'ün `composer.before` slotunda çizilir; ortalanmış 720pt composer kolonunun 8px dışında (ayara göre sol veya sağ) durur, composer'ın 89px yüksekliği ve 10px radius'u ile hizalanır. Zamanlayıcı veya polling olmadan Ayarlar ve diğer chat dışı ekranlarda otomatik gizlenir, flicker olmadan görünür kalır. Pencere daraldığında, yan bölge açıkken ya da pencere 976px'ten darsa native composer pill'ine geri düşer.
 - GUI part bir `plugin.toml` klasörüdür (`gui/init.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`, `gui/locales/`, `gui/icons/`); Desktop kaynağı doğrudan yükler, uygulama `@opencode/plugin` ve `@opencode/ui` modüllerini çalışırken sağlar.
 
 ### Geliştirme
@@ -156,7 +156,7 @@ npm run build          # TUI (dist/tui.js) + GUI sözdizimi kontrolü
 npm run typecheck
 npm run typecheck:gui  # checkJs ile @opencode/plugin/gui-experimental tipleri
 npm run test:gui       # tracker, format ve layout birim testleri
-npm test               # tüm 32 test (GUI, TUI ve runtime paketleme)
+npm test               # tüm 33 test (GUI, TUI ve runtime paketleme)
 ```
 
 - `bun scripts/build.ts` → `dist/tui.js`
@@ -170,7 +170,7 @@ npm test               # tüm 32 test (GUI, TUI ve runtime paketleme)
 index.ts              server plugin girişi (id: opencode-tps)
 tui.tsx               TUI part (terminal prompt footer)
 dist/tui.js           önceden derlenmiş TUI bundle
-gui/plugin.toml       Desktop GUI manifesti (contract 1.21)
+gui/plugin.toml       Desktop GUI manifesti (contract 1.22)
 gui/init.js           GUI window half: olaylar, katman, composer pill, ayarlar, komut
 gui/layout.js         saf dikey/pill yerleşim yardımcıları ve geometri sabitleri
 gui/tracker.js        saf TPS/AVG/TTFT tracker'ı

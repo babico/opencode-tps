@@ -4,8 +4,9 @@ const { createTracker } = require("./tracker")
 const { formatPill, formatPillFixed, formatRate, formatRateFixed, formatTtft } = require("./format")
 const {
   OVERLAY_WIDTH,
-  OVERLAY_BOTTOM,
+  OVERLAY_HEIGHT,
   computeVerticalPlacement,
+  computeOverlayPin,
   shouldShowComposerPill,
 } = require("./layout")
 
@@ -16,10 +17,12 @@ const {
  *   side: "left" | "right",
  *   collapsed: boolean,
  * }} Prefs
+ * @typedef {{ liveTps?: number, avgTps?: number, avgTtftMs?: number }} Snapshot
+ * @typedef {{ side: "left" | "right", edge: number }} Placement
  */
 
 module.exports = plugin.defineWindow((ctx) => {
-  const { Server, Sessions, Store, I18n, Layout, System } = ctx.services
+  const { Server, Sessions, Store, I18n, Layout, System, App } = ctx.services
   const prefs = Store.Value("prefs", /** @type {Prefs} */ ({
     enabled: true,
     layout: "vertical",
@@ -27,22 +30,19 @@ module.exports = plugin.defineWindow((ctx) => {
     collapsed: false,
   }))
   const changed = ctx.CreateSignal()
-  const ping = ctx.CreateSignal()
   const tracker = createTracker()
   let disposed = false
   let scheduled = false
+  /** @type {number | null} */
   let viewportWidth = null
-  let headerVisible = false
-  let headerRenderAt = 0
-
-  const HEARTBEAT_MS = 0.1
-  const HIDDEN_HEARTBEAT_MS = 0.5
-  const HEADER_STALE_MS = 280
 
   ctx.Disposing.Connect(() => {
     disposed = true
   })
 
+  /**
+   * @returns {Prefs}
+   */
   function getPrefs() {
     const value = prefs.Get()
     return {
@@ -53,6 +53,9 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
+  /**
+   * @param {Partial<Prefs>} patch
+   */
   function setPrefs(patch) {
     prefs.Set({ ...getPrefs(), ...patch })
   }
@@ -74,7 +77,7 @@ module.exports = plugin.defineWindow((ctx) => {
   function tick() {
     if (disposed) return
     let dirty = tracker.prune(System.Now())
-    const nextUiState = `${headerVisible}:${Layout.Narrow()}:${Layout.RegionOpen()}:${viewportWidth ?? ""}`
+    const nextUiState = `${Layout.Narrow()}:${Layout.RegionOpen()}:${viewportWidth ?? ""}`
     if (nextUiState !== uiState) {
       uiState = nextUiState
       dirty = true
@@ -84,39 +87,17 @@ module.exports = plugin.defineWindow((ctx) => {
   }
   task.delay(0.5, tick)
 
-  let heartbeatHidden = true
-  function heartbeat() {
-    if (disposed) return
-    if (!headerVisible) {
-      heartbeatHidden = true
-      ping.Fire()
-      task.delay(HIDDEN_HEARTBEAT_MS, heartbeat)
-      return
-    }
-    if (heartbeatHidden) {
-      heartbeatHidden = false
-      ping.Fire()
-      task.delay(HEARTBEAT_MS, heartbeat)
-      return
-    }
-    if (System.Now() - headerRenderAt > HEADER_STALE_MS) {
-      headerVisible = false
-      changed.Fire()
-      task.delay(HIDDEN_HEARTBEAT_MS, heartbeat)
-      return
-    }
-    const current = getPrefs()
-    if (current.enabled && current.layout === "vertical") ping.Fire()
-    task.delay(HEARTBEAT_MS, heartbeat)
-  }
-  task.delay(HEARTBEAT_MS, heartbeat)
-
-  prefs.Changed.Connect(() => {
-    if (getPrefs().enabled) ping.Fire()
-    changed.Fire()
-  })
+  prefs.Changed.Connect(() => changed.Fire())
   I18n.Changed.Connect(() => changed.Fire())
+  App.RouteChanged.Connect(() => changed.Fire())
 
+  function chatActive() {
+    return App.Route().kind === "session"
+  }
+
+  /**
+   * @param {any} event
+   */
   function onEvent(event) {
     const data = event.data || {}
     const sessionID = data.sessionID
@@ -166,6 +147,11 @@ module.exports = plugin.defineWindow((ctx) => {
   Server.OnEvent("session.", { server: "*" }).Connect(onEvent)
   Sessions.Changed.Connect(() => schedule())
 
+  /**
+   * @param {string | undefined} sessionId
+   * @param {string | undefined} [server]
+   * @returns {Snapshot}
+   */
   function snapshotForId(sessionId, server) {
     const session = sessionId ? (server ? Sessions.Get(sessionId, server) : Sessions.Get(sessionId)) : null
     if (!session) return {}
@@ -176,6 +162,10 @@ module.exports = plugin.defineWindow((ctx) => {
     )
   }
 
+  /**
+   * @param {string | undefined} sessionId
+   * @returns {Placement | null}
+   */
   function verticalPlacement(sessionId) {
     const current = getPrefs()
     return computeVerticalPlacement({
@@ -183,39 +173,32 @@ module.exports = plugin.defineWindow((ctx) => {
       layout: current.layout,
       side: current.side,
       viewportWidth,
-      headerVisible,
+      chatActive: chatActive(),
       narrow: Layout.Narrow(),
       regionOpen: Layout.RegionOpen(sessionId),
     })
   }
 
+  /**
+   * @param {Snapshot} snapshot
+   * @param {Prefs} current
+   * @returns {string}
+   */
   function ariaLabel(snapshot, current) {
     return `${I18n.T("aria")}: ${formatPill(snapshot)}. ${current.collapsed ? I18n.T("expand") : I18n.T("collapse")}`
   }
 
+  /**
+   * @param {string} label
+   * @param {string} value
+   * @param {boolean} live
+   */
   function metricRow(label, value, live) {
     return ui.row({ justify: "between", w: "full" }, [
       ui.text(label, { size: 13 }),
       ui.text(value, { size: 13, tabular: true, color: live ? "status-success" : "text-base" }),
     ])
   }
-
-  ctx.AddSlot({
-    id: "chat-presence",
-    at: "session.header",
-    order: 0,
-    render: (view, props) => {
-      const next = props.active !== false
-      return view.Memo("chat-presence", `${next ? 1 : 0}:${ping.Version()}`, () => {
-        headerRenderAt = System.Now()
-        if (next !== headerVisible) {
-          headerVisible = next
-          if (!disposed) task.defer(() => { if (!disposed) changed.Fire() })
-        }
-        return ui.text(String(ping.Version()), { size: 1, opacity: 0.01, pin: { left: 0, top: 0 } })
-      })
-    },
-  })
 
   ctx.AddSlot({
     id: "viewport",
@@ -233,7 +216,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   ctx.AddSlot({
     id: "tps-vertical",
-    at: "window.overlay",
+    at: "composer.before",
     order: 10,
     render: (view, props) => {
       const sessionId = props.sessionId
@@ -241,10 +224,10 @@ module.exports = plugin.defineWindow((ctx) => {
       const placement = verticalPlacement(sessionId)
       const layoutState = placement
         ? `${placement.side}:${placement.edge}:${viewportWidth}`
-        : `hidden:${headerVisible}:${viewportWidth ?? ""}:${Layout.Narrow()}:${sessionId ? Layout.RegionOpen(sessionId) : ""}`
-      const version = `${sessionId ?? ""}:${server ?? ""}:${layoutState}:${changed.Version()}:${prefs.Version()}:${I18n.Locale().id}`
+        : `hidden:${chatActive()}:${viewportWidth ?? ""}:${Layout.Narrow()}:${sessionId ? Layout.RegionOpen(sessionId) : ""}`
+      const version = `${sessionId ?? ""}:${server ?? ""}:${props.draft ? 1 : 0}:${layoutState}:${changed.Version()}:${prefs.Version()}:${I18n.Locale().id}`
       return view.Memo("tps-vertical", version, () => {
-        if (!sessionId || !placement) return null
+        if (!placement) return null
         const snapshot = snapshotForId(sessionId, server)
         const current = getPrefs()
         const live = snapshot.liveTps !== undefined
@@ -256,15 +239,16 @@ module.exports = plugin.defineWindow((ctx) => {
         return ui.box(
           {
             w: OVERLAY_WIDTH,
-            h: current.collapsed ? 32 : 89,
+            h: current.collapsed ? 32 : OVERLAY_HEIGHT,
             fill: "surface-1",
             hover: "surface-hover",
             press: "surface-press",
-            border: "border-weak",
+            border: "bg-base",
+            borderWidth: 0.5,
             radius: 10,
             shadow: "raised",
             cursor: "pointer",
-            pin: placement.side === "right" ? { right: placement.edge, bottom: OVERLAY_BOTTOM } : { left: placement.edge, bottom: OVERLAY_BOTTOM },
+            pin: computeOverlayPin(placement.side),
             focusable: true,
             role: "button",
             label: ariaLabel(snapshot, current),
@@ -299,7 +283,7 @@ module.exports = plugin.defineWindow((ctx) => {
         !shouldShowComposerPill({
           enabled: current.enabled,
           layout: current.layout,
-          headerVisible,
+          chatActive: chatActive(),
           viewportWidth,
           placement,
         })

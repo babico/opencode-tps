@@ -2,10 +2,33 @@ const STREAM_WINDOW_MS = 5_000
 const LIVE_STALE_MS = 1_500
 const SINGLE_SAMPLE_MS = 1_000
 
+/**
+ * @typedef {{ at: number, tokens: number }} StreamSample
+ * @typedef {{
+ *   sessionKey: string,
+ *   requestStartAt: number,
+ *   firstResponseAt?: number,
+ *   lastToolCallAt?: number,
+ *   estimatedTokens?: number,
+ * }} StepTiming
+ * @typedef {{ totalTokens: number, totalDurationMs: number, totalTtftMs: number, stepCount: number }} SessionAverage
+ * @typedef {{ tokens: number, durationMs: number, ttftMs: number }} LastStep
+ * @typedef {{ liveTps?: number, avgTps?: number, avgTtftMs?: number, lastStep?: LastStep }} Snapshot
+ */
+
+/**
+ * @param {string} delta
+ * @returns {number}
+ */
 function estimateTokens(delta) {
   return Math.max(1, Math.ceil(new TextEncoder().encode(delta).byteLength / 5))
 }
 
+/**
+ * @param {StreamSample[]} samples
+ * @param {number} [tailAt]
+ * @returns {number}
+ */
 function activeDuration(samples, tailAt) {
   if (samples.length === 0) return 0
   if (samples.length === 1) {
@@ -22,16 +45,30 @@ function activeDuration(samples, tailAt) {
 }
 
 function createTracker() {
+  /** @type {Map<string, StreamSample[]>} */
   const samples = new Map()
+  /** @type {Map<string, number>} */
   const requestStarts = new Map()
+  /** @type {Map<string, StepTiming>} */
   const timings = new Map()
+  /** @type {Map<string, SessionAverage>} */
   const averages = new Map()
+  /** @type {Map<string, LastStep>} */
   const lastSteps = new Map()
 
+  /**
+   * @param {string} sessionKey
+   */
   function clearLive(sessionKey) {
     samples.delete(sessionKey)
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {string} messageID
+   * @param {string} text
+   * @param {number} at
+   */
   function appendSample(sessionKey, messageID, text, at) {
     const list = samples.get(sessionKey) ?? []
     while (list.length > 0 && at - list[0].at > STREAM_WINDOW_MS) list.shift()
@@ -45,10 +82,19 @@ function createTracker() {
     }
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {number} at
+   */
   function executionStarted(sessionKey, at) {
     requestStarts.set(sessionKey, at)
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {string} messageID
+   * @param {number} at
+   */
   function stepStarted(sessionKey, messageID, at) {
     timings.set(messageID, {
       sessionKey,
@@ -57,10 +103,21 @@ function createTracker() {
     requestStarts.delete(sessionKey)
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {string} messageID
+   * @param {string} text
+   * @param {number} at
+   */
   function delta(sessionKey, messageID, text, at) {
     appendSample(sessionKey, messageID, text, at)
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {string} messageID
+   * @param {number} at
+   */
   function toolInputStarted(sessionKey, messageID, at) {
     clearLive(sessionKey)
     const timing = timings.get(messageID)
@@ -68,6 +125,12 @@ function createTracker() {
     if (timing.firstResponseAt === undefined) timing.firstResponseAt = at
   }
 
+  /**
+   * @param {string} _sessionKey
+   * @param {string} messageID
+   * @param {string} text
+   * @param {number} at
+   */
   function toolInputDelta(_sessionKey, messageID, text, at) {
     const timing = timings.get(messageID)
     if (!timing) return
@@ -75,12 +138,24 @@ function createTracker() {
     if (timing.firstResponseAt === undefined) timing.firstResponseAt = at
   }
 
+  /**
+   * @param {string} _sessionKey
+   * @param {string} messageID
+   * @param {number} at
+   */
   function toolCalled(_sessionKey, messageID, at) {
     const timing = timings.get(messageID)
     if (!timing) return
     timing.lastToolCallAt = at
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {string} messageID
+   * @param {number} at
+   * @param {{ output?: number, reasoning?: number } | undefined} tokens
+   * @param {string | undefined} finish
+   */
   function stepEnded(sessionKey, messageID, at, tokens, finish) {
     const timing = timings.get(messageID)
     if (timing?.firstResponseAt !== undefined) {
@@ -106,23 +181,36 @@ function createTracker() {
     timings.delete(messageID)
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {string} messageID
+   */
   function stepFailed(sessionKey, messageID) {
     timings.delete(messageID)
     clearLive(sessionKey)
   }
 
+  /**
+   * @param {string} sessionKey
+   */
   function dropTimings(sessionKey) {
     for (const [messageID, timing] of timings) {
       if (timing.sessionKey === sessionKey) timings.delete(messageID)
     }
   }
 
+  /**
+   * @param {string} sessionKey
+   */
   function executionEnded(sessionKey) {
     requestStarts.delete(sessionKey)
     dropTimings(sessionKey)
     clearLive(sessionKey)
   }
 
+  /**
+   * @param {string} sessionKey
+   */
   function forget(sessionKey) {
     samples.delete(sessionKey)
     requestStarts.delete(sessionKey)
@@ -131,6 +219,10 @@ function createTracker() {
     dropTimings(sessionKey)
   }
 
+  /**
+   * @param {number} now
+   * @returns {boolean}
+   */
   function prune(now) {
     let changed = false
     for (const [sessionKey, list] of samples) {
@@ -143,7 +235,14 @@ function createTracker() {
     return changed || samples.size > 0
   }
 
+  /**
+   * @param {string} sessionKey
+   * @param {number} now
+   * @param {boolean} running
+   * @returns {Snapshot}
+   */
   function snapshot(sessionKey, now, running) {
+    /** @type {Snapshot} */
     const result = {}
 
     if (running) {
