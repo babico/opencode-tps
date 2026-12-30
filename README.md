@@ -3,7 +3,7 @@
 [![License: WTFPL](https://img.shields.io/badge/license-WTFPL-brightgreen.svg)](LICENSE)
 [![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-plugin-8b7cf6.svg)](https://opencode.ai/docs/)
 [![OpenCode CLI](https://img.shields.io/badge/OpenCode%20CLI-plugin-8b7cf6.svg)](https://opencode.ai/docs/cli/)
-[![Tests](https://img.shields.io/badge/tests-33%20passed-success.svg)](#development)
+[![Tests](https://img.shields.io/badge/tests-35%20passed-success.svg)](#development)
 [![CI](https://github.com/babico/opencode-tps/actions/workflows/ci.yml/badge.svg)](https://github.com/babico/opencode-tps/actions/workflows/ci.yml)
 
 **English** · [Türkçe](README.tr.md)
@@ -128,7 +128,7 @@ Config changes are watched live by OpenCode; a restart is usually not required.
 
 #### Requirements
 
-- OpenCode Desktop 2.6.4+ (GUI contract 1.22; tested with Rune 2.6.4)
+- OpenCode Desktop 2.6.4+ (GUI contract 1.22; tested with Rune 2.6.4 and 2.7.0)
 - OpenCode CLI 2.4.6+ for the TUI part
 - Bun 1.3+ and Node 20.19+ for development
 
@@ -141,12 +141,12 @@ Config changes are watched live by OpenCode; a restart is usually not required.
 
 ### How it works
 
-- The GUI plugin subscribes to OpenCode V2 server events: `session.execution.started`, `session.step.started`, `session.text.delta`, `session.reasoning.delta`, `session.tool.input.started`, `session.tool.input.delta`, `session.tool.called`, `session.step.ended`, `session.step.failed`, `session.execution.succeeded|failed|interrupted`, and `session.deleted`.
+- The GUI plugin subscribes to OpenCode V2 server events: `session.execution.started`, `session.step.started`, `session.text.delta`, `session.reasoning.delta`, `session.tool.input.started`, `session.tool.input.delta`, `session.tool.called`, `session.step.ended`, `session.step.failed`, `session.execution.succeeded|failed|interrupted`, and `session.deleted`. Local windows listen to every connected server; remote Rune 2.7.0 windows subscribe only to their active server.
 - Completed steps use the reported `output + reasoning` tokens; if usage is missing, the tracker falls back to byte-estimated text/reasoning/tool-input tokens. TTFT is recorded even for tool-only steps without reported tokens. Live TPS uses streamed text/reasoning deltas with UTF-8 byte estimation.
 - The tracker is keyed by `${serverID}\n${sessionID}` and stores samples, request starts, per-message timings, session averages, and the last completed step.
 - Render updates are throttled to 200 ms; a 500 ms tick prunes the 5-second window only while samples exist.
 - The vertical overlay is rendered in Rune 2.6.4's `composer.before` slot, 8px beside the centered 720pt composer column (left or right by setting), aligned with the composer's 89px height and 10px radius. It is automatically hidden on Settings and other non-chat screens without timers or polling, and stays visible without flicker. It falls back to the native composer pill when the window is narrow, the side region is open, or the window is narrower than 976px.
-- The GUI part is a `plugin.toml` folder (`gui/init.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`, `gui/locales/`, `gui/icons/`) loaded directly by Desktop; the app provides `@opencode/plugin` and `@opencode/ui` at runtime.
+- The GUI part is a `plugin.toml` folder (`gui/init.js`, `gui/events.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`, `gui/locales/`, `gui/icons/`) loaded directly by Desktop; the app provides `@opencode/plugin` and `@opencode/ui` at runtime.
 
 ### Development
 
@@ -155,12 +155,12 @@ npm install
 npm run build          # TUI (dist/tui.js) + GUI syntax check
 npm run typecheck
 npm run typecheck:gui  # checkJs against @opencode/plugin/gui-experimental
-npm run test:gui       # tracker, format and layout unit tests
-npm test               # all 33 tests (GUI, TUI and runtime packaging)
+npm run test:gui       # tracker, format, layout and event subscription unit tests
+npm test               # all 35 tests (GUI, TUI and runtime packaging)
 ```
 
 - `bun scripts/build.ts` builds `dist/tui.js`.
-- `npm run build:gui` syntax-checks the GUI folder (`gui/init.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`); Desktop loads the source directly, nothing to compile.
+- `npm run build:gui` syntax-checks the GUI folder (`gui/init.js`, `gui/events.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`); Desktop loads the source directly, nothing to compile.
 - `npm run typecheck:gui` type-checks the GUI JavaScript sources (`checkJs: true`) against `@opencode/plugin/gui-experimental`.
 - `npm pack --dry-run` verifies the published tarball.
 
@@ -171,7 +171,8 @@ index.ts              server plugin entry (id: opencode-tps)
 tui.tsx               TUI part (terminal prompt footer)
 dist/tui.js           prebuilt TUI bundle
 gui/plugin.toml       Desktop GUI manifest (contract 1.22)
-gui/init.js           GUI window half: events, overlay, composer pill, settings, command
+gui/init.js           GUI window half: overlay, composer pill, settings, command
+gui/events.js         local/remote-safe session event subscription helper
 gui/layout.js         pure vertical/pill placement helpers and geometry constants
 gui/tracker.js        pure TPS/AVG/TTFT tracker
 gui/format.js         formatting helpers
@@ -179,7 +180,7 @@ gui/globals.d.ts      TextEncoder declaration for checkJs
 gui/locales/          GUI translations (en, tr)
 gui/icons/            GUI icons
 test/                 TUI and runtime packaging tests
-gui/test/             tracker, formatter and layout tests
+gui/test/             tracker, formatter, layout and event subscription tests
 assets/               README screenshots and demo
 ```
 

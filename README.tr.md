@@ -3,7 +3,7 @@
 [![License: WTFPL](https://img.shields.io/badge/license-WTFPL-brightgreen.svg)](LICENSE)
 [![OpenCode Desktop](https://img.shields.io/badge/OpenCode%20Desktop-plugin-8b7cf6.svg)](https://opencode.ai/docs/)
 [![OpenCode CLI](https://img.shields.io/badge/OpenCode%20CLI-plugin-8b7cf6.svg)](https://opencode.ai/docs/cli/)
-[![Tests](https://img.shields.io/badge/tests-33%20passed-success.svg)](#geliştirme)
+[![Tests](https://img.shields.io/badge/tests-35%20passed-success.svg)](#geliştirme)
 [![CI](https://github.com/babico/opencode-tps/actions/workflows/ci.yml/badge.svg)](https://github.com/babico/opencode-tps/actions/workflows/ci.yml)
 
 [English](README.md) · **Türkçe**
@@ -128,7 +128,7 @@ Config değişiklikleri OpenCode tarafından canlı izlenir; genelde restart ger
 
 #### Gereksinimler
 
-- OpenCode Desktop 2.6.4+ (GUI contract 1.22; Rune 2.6.4 ile test edildi)
+- OpenCode Desktop 2.6.4+ (GUI contract 1.22; Rune 2.6.4 ve 2.7.0 ile test edildi)
 - TUI part için OpenCode CLI 2.4.6+
 - Geliştirme için Bun 1.3+ ve Node 20.19+
 
@@ -141,12 +141,12 @@ Config değişiklikleri OpenCode tarafından canlı izlenir; genelde restart ger
 
 ### Nasıl çalışır
 
-- GUI plugin'i OpenCode V2 server olaylarına abone olur: `session.execution.started`, `session.step.started`, `session.text.delta`, `session.reasoning.delta`, `session.tool.input.started`, `session.tool.input.delta`, `session.tool.called`, `session.step.ended`, `session.step.failed`, `session.execution.succeeded|failed|interrupted` ve `session.deleted`.
+- GUI plugin'i OpenCode V2 server olaylarına abone olur: `session.execution.started`, `session.step.started`, `session.text.delta`, `session.reasoning.delta`, `session.tool.input.started`, `session.tool.input.delta`, `session.tool.called`, `session.step.ended`, `session.step.failed`, `session.execution.succeeded|failed|interrupted` ve `session.deleted`. Local pencereler bağlı tüm server'ları dinler; remote Rune 2.7.0 pencereleri yalnızca aktif server'a abone olur.
 - Tamamlanan adımlar server'ın bildirdiği `output + reasoning` token'larını kullanır; kullanım bilgisi yoksa tracker text/reasoning/tool-input delta'larından byte tahminine düşer. Token bildirilmeyen tool-only adımlarda da TTFT kaydedilir. Canlı TPS, UTF-8 byte tahminiyle akış delta'larını kullanır.
 - Tracker `${serverID}\n${sessionID}` ile anahtarlanır; örnekler, istek başlangıçları, mesaj bazlı zamanlamalar, oturum ortalamaları ve son tamamlanan adım saklanır.
 - Render güncellemeleri 200 ms throttle edilir; 500 ms'lik tick 5 saniyelik pencereyi yalnızca örnek varken temizler.
 - Dikey katman Rune 2.6.4'ün `composer.before` slotunda çizilir; ortalanmış 720pt composer kolonunun 8px dışında (ayara göre sol veya sağ) durur, composer'ın 89px yüksekliği ve 10px radius'u ile hizalanır. Zamanlayıcı veya polling olmadan Ayarlar ve diğer chat dışı ekranlarda otomatik gizlenir, flicker olmadan görünür kalır. Pencere daraldığında, yan bölge açıkken ya da pencere 976px'ten darsa native composer pill'ine geri düşer.
-- GUI part bir `plugin.toml` klasörüdür (`gui/init.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`, `gui/locales/`, `gui/icons/`); Desktop kaynağı doğrudan yükler, uygulama `@opencode/plugin` ve `@opencode/ui` modüllerini çalışırken sağlar.
+- GUI part bir `plugin.toml` klasörüdür (`gui/init.js`, `gui/events.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`, `gui/locales/`, `gui/icons/`); Desktop kaynağı doğrudan yükler, uygulama `@opencode/plugin` ve `@opencode/ui` modüllerini çalışırken sağlar.
 
 ### Geliştirme
 
@@ -155,12 +155,12 @@ npm install
 npm run build          # TUI (dist/tui.js) + GUI sözdizimi kontrolü
 npm run typecheck
 npm run typecheck:gui  # checkJs ile @opencode/plugin/gui-experimental tipleri
-npm run test:gui       # tracker, format ve layout birim testleri
-npm test               # tüm 33 test (GUI, TUI ve runtime paketleme)
+npm run test:gui       # tracker, format, layout ve olay abonelik birim testleri
+npm test               # tüm 35 test (GUI, TUI ve runtime paketleme)
 ```
 
 - `bun scripts/build.ts` → `dist/tui.js`
-- `npm run build:gui` GUI klasörünü sözdizimi açısından kontrol eder (`gui/init.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`); Desktop kaynağı doğrudan yükler, derlenecek bir şey yok.
+- `npm run build:gui` GUI klasörünü sözdizimi açısından kontrol eder (`gui/init.js`, `gui/events.js`, `gui/layout.js`, `gui/tracker.js`, `gui/format.js`); Desktop kaynağı doğrudan yükler, derlenecek bir şey yok.
 - `npm run typecheck:gui` → GUI JavaScript kaynaklarını (`checkJs: true`) `@opencode/plugin/gui-experimental` tiplerine karşı kontrol eder.
 - `npm pack --dry-run` yayınlanacak tarball'ı doğrular.
 
@@ -171,7 +171,8 @@ index.ts              server plugin girişi (id: opencode-tps)
 tui.tsx               TUI part (terminal prompt footer)
 dist/tui.js           önceden derlenmiş TUI bundle
 gui/plugin.toml       Desktop GUI manifesti (contract 1.22)
-gui/init.js           GUI window half: olaylar, katman, composer pill, ayarlar, komut
+gui/init.js           GUI window half: katman, composer pill, ayarlar, komut
+gui/events.js         local/remote güvenli oturum olayı abonelik yardımcısı
 gui/layout.js         saf dikey/pill yerleşim yardımcıları ve geometri sabitleri
 gui/tracker.js        saf TPS/AVG/TTFT tracker'ı
 gui/format.js         formatlama yardımcıları
@@ -179,7 +180,7 @@ gui/globals.d.ts      checkJs için TextEncoder tanımı
 gui/locales/          GUI çevirileri (en, tr)
 gui/icons/            GUI ikonları
 test/                 TUI ve runtime paketleme testleri
-gui/test/             tracker, formatter ve layout testleri
+gui/test/             tracker, formatter, layout ve olay abonelik testleri
 assets/               README ekran görüntüleri ve demo
 ```
 

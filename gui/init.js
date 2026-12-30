@@ -1,6 +1,7 @@
 const plugin = require("@opencode/plugin")
 const ui = require("@opencode/ui")
 const { createTracker } = require("./tracker")
+const { subscribeSessionEvents } = require("./events")
 const { formatPill, formatPillFixed, formatRate, formatRateFixed, formatTtft } = require("./format")
 const {
   OVERLAY_WIDTH,
@@ -144,7 +145,7 @@ module.exports = plugin.defineWindow((ctx) => {
     schedule()
   }
 
-  Server.OnEvent("session.", { server: "*" }).Connect(onEvent)
+  subscribeSessionEvents(Server, onEvent)
   Sessions.Changed.Connect(() => schedule())
 
   /**

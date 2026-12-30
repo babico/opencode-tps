@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "opencode-tps"
 name = "@babico/opencode-tps"
-version = "1.2.0"
+version = "1.2.1"
 contract = "1.22"
 description = "Live TPS, session average and average TTFT for OpenCode sessions"
 homepage = "https://github.com/babico/opencode-tps#readme"
