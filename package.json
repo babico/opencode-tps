@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@babico/opencode-tps",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "OpenCode TUI and Desktop GUI plugin: live TPS, session average TPS, and average TTFT.",
   "license": "WTFPL",
   "author": "Müslüm Barış Korkmazer (babico)",
@@ -40,7 +40,7 @@
     "typecheck": "tsc --noEmit",
     "typecheck:gui": "tsc --noEmit -p gui/tsconfig.json",
     "test": "bun test --conditions=browser --preload @opentui/solid/preload",
-    "test:gui": "bun test gui/test/tracker.test.js gui/test/format.test.js gui/test/layout.test.js"
+    "test:gui": "bun test gui/test/init.test.js gui/test/tracker.test.js gui/test/format.test.js gui/test/layout.test.js"
   },
   "dependencies": {
     "@opencode/plugin": "2.6.4"

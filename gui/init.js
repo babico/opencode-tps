@@ -144,7 +144,10 @@ module.exports = plugin.defineWindow((ctx) => {
     schedule()
   }
 
-  Server.OnEvent("session.", { server: "*" }).Connect(onEvent)
+  // Omit the server option so it follows the window's active server.
+  // A remote GUI plugin may not subscribe to events from another server, so
+  // `{ server: "*" }` throws when Rune Desktop is connected to a remote server.
+  Server.OnEvent("session.").Connect(onEvent)
   Sessions.Changed.Connect(() => schedule())
 
   /**
